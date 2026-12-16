@@ -1,36 +1,93 @@
 import streamlit as st
-from openai import OpenAI
 
-# 页面配置
 st.set_page_config(
     page_title="Yx AI",
     page_icon="🤖",
-    layout="centered"
+    layout="wide"
 )
 
-# 页面标题
-st.title("🤖 Yx AI")
-st.caption("你的专属人工智能聊天助手")
+st.markdown("""
+<style>
+.stApp {
+    background: #101116;
+    color: white;
+}
 
-# 读取安全配置中的 API Key
-api_key = st.secrets.get("OPENAI_API_KEY", "")
+[data-testid="stSidebar"] {
+    background: #191a23;
+}
 
-# 初始化聊天记录
+h1, h2, h3, p, label {
+    color: white !important;
+}
+
+.stChatMessage {
+    background: #20212b;
+    border-radius: 15px;
+    padding: 15px;
+}
+
+.stChatInput {
+    border-radius: 15px;
+}
+
+button {
+    border-radius: 10px !important;
+}
+</style>
+""", unsafe_allow_html=True)
+
 if "messages" not in st.session_state:
     st.session_state.messages = []
 
-# 清空聊天记录
-if st.button("🗑️ 清空聊天"):
-    st.session_state.messages = []
-    st.rerun()
+with st.sidebar:
+    st.markdown("# 🤖 Yx AI")
+    st.caption("Your AI Assistant")
 
-# 显示历史消息
+    st.divider()
+
+    if st.button("＋ 新建对话", use_container_width=True):
+        st.session_state.messages = []
+        st.rerun()
+
+    st.markdown("### 历史对话")
+
+    st.caption("当前版本暂不保存历史会话")
+
+    st.divider()
+
+    st.caption("Yx AI · Version 1.0")
+
+st.markdown(
+    "<h1 style='text-align:center;'>🤖 Yx AI</h1>",
+    unsafe_allow_html=True
+)
+
+st.markdown(
+    "<p style='text-align:center;color:#999;'>你的专属 AI 智能助手</p>",
+    unsafe_allow_html=True
+)
+
+st.write("")
+
+if not st.session_state.messages:
+    st.markdown(
+        "<h3 style='text-align:center;'>今天有什么可以帮你？</h3>",
+        unsafe_allow_html=True
+    )
+
+    st.markdown(
+        "<p style='text-align:center;color:#999;'>"
+        "向 Yx AI 提问，开启智能对话"
+        "</p>",
+        unsafe_allow_html=True
+    )
+
 for message in st.session_state.messages:
     with st.chat_message(message["role"]):
         st.markdown(message["content"])
 
-# 用户输入
-prompt = st.chat_input("请输入你想问 AI 的问题...")
+prompt = st.chat_input("发送消息给 Yx AI...")
 
 if prompt:
     st.session_state.messages.append({
@@ -41,34 +98,14 @@ if prompt:
     with st.chat_message("user"):
         st.markdown(prompt)
 
+    answer = (
+        "你好！我是 Yx AI 🤖\n\n"
+        "目前处于界面演示阶段，尚未连接真正的 AI 模型。\n\n"
+        "后续我们将为我接入 AI 对话能力！"
+    )
+
     with st.chat_message("assistant"):
-        if not api_key:
-            answer = (
-                "你好！我是 Yx AI 🤖\n\n"
-                "目前还没有配置 AI 服务。\n"
-                "请先完成安全配置，才能开始真正的 AI 对话。"
-            )
-            st.info(answer)
-
-        else:
-            try:
-                client = OpenAI(api_key=api_key)
-
-                response = client.responses.create(
-                    model="gpt-6.3-astra",
-                    instructions=(
-                        "你是 Yexing AI，一个友好、专业的中文智能助手。"
-                        "请清晰、耐心地回答用户的问题。"
-                    ),
-                    input=st.session_state.messages
-                )
-
-                answer = response.output_text
-                st.markdown(answer)
-
-            except Exception as error:
-                answer = "AI 服务暂时无法使用，请检查配置。"
-                st.error(answer)
+        st.markdown(answer)
 
     st.session_state.messages.append({
         "role": "assistant",
