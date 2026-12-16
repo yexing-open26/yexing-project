@@ -3,13 +3,13 @@ from openai import OpenAI
 
 # 页面配置
 st.set_page_config(
-    page_title="Yexing AI",
+    page_title="Yx AI",
     page_icon="🤖",
     layout="centered"
 )
 
 # 页面标题
-st.title("🤖 Yexing AI")
+st.title("🤖 Yx AI")
 st.caption("你的专属人工智能聊天助手")
 
 # 读取安全配置中的 API Key
@@ -44,7 +44,7 @@ if prompt:
     with st.chat_message("assistant"):
         if not api_key:
             answer = (
-                "你好！我是 Yexing AI 🤖\n\n"
+                "你好！我是 Yx AI 🤖\n\n"
                 "目前还没有配置 AI 服务。\n"
                 "请先完成安全配置，才能开始真正的 AI 对话。"
             )
