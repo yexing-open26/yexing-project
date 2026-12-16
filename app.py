@@ -1,6 +1,7 @@
 import os
 import uuid
 import io
+import html
 import streamlit as st
 from openai import OpenAI
 
@@ -656,7 +657,7 @@ else:
     st.markdown(
         f"<div style='padding:8px 2px 16px;"
         f"color:#756987;font-size:18px;font-weight:650'>"
-        f"{chat['title']}</div>",
+        f"{html.escape(str(chat['title']))}</div>",
         unsafe_allow_html=True
     )
 
@@ -760,12 +761,56 @@ if prompt:
     with st.chat_message("assistant"):
 
         if not API_KEY:
-
-            answer = """
-Yx AI 的界面和对话功能已就绪，但尚未连接 AI 服务。
+            answer = """Yx AI 的界面已启动，但还没有配置 AI 服务密钥。
 
 请在 Streamlit 应用的 Settings → Secrets 中添加：
 
 ```toml
 OPENAI_API_KEY = "你的 API Key"
 OPENAI_MODEL = "gpt-4o-mini"
+```
+
+保存后重新启动应用即可。请勿把 API Key 提交到公开 GitHub 仓库。"""
+        else:
+            try:
+                client = make_client()
+                api_messages = [
+                    {
+                        "role": "system",
+                        "content": MODES[selected_mode]
+                    }
+                ]
+
+                for item in messages:
+                    api_messages.append({
+                        "role": item["role"],
+                        "content": item["content"]
+                    })
+
+                with st.spinner("Yx AI 正在思考…"):
+                    response = client.chat.completions.create(
+                        model=MODEL,
+                        messages=api_messages
+                    )
+
+                answer = (
+                    response.choices[0].message.content or ""
+                ).strip()
+
+                if not answer:
+                    answer = "这次没有收到可显示的回复，请再试一次。"
+
+            except Exception as exc:
+                answer = (
+                    "这次请求没有成功。请检查 API 配置和网络连接后重试。\n\n"
+                    f"错误类型：{type(exc).__name__}\n\n"
+                    f"错误信息：{str(exc)[:400]}"
+                )
+
+        messages.append({
+            "role": "assistant",
+            "content": answer,
+            "display": answer
+        })
+
+        st.markdown(answer)
