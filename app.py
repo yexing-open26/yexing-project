@@ -1,10 +1,12 @@
 import streamlit as st
 import uuid
 import io
+import json
+from datetime import datetime
 
-# ==========================
-# Yx AI 3.1
-# ==========================
+# ==========================================
+# Yx AI 4.0
+# ==========================================
 
 st.set_page_config(
     page_title="Yx AI",
@@ -13,271 +15,292 @@ st.set_page_config(
     initial_sidebar_state="expanded"
 )
 
-# ==========================
+# ==========================================
 # 初始化
-# ==========================
+# ==========================================
 
-if "theme" not in st.session_state:
-    st.session_state.theme = "dark"
+def initialize():
 
-if "chats" not in st.session_state:
-    cid = str(uuid.uuid4())
-    st.session_state.chats = {
-        cid: {
-            "title": "新对话",
-            "messages": []
-        }
+    defaults = {
+        "theme": "dark",
+        "chats": {},
+        "active_chat": None,
+        "rename_mode": None,
+        "uploaded_files": {},
     }
-    st.session_state.active_chat = cid
 
-if "rename_chat" not in st.session_state:
-    st.session_state.rename_chat = None
+    for key, value in defaults.items():
+        if key not in st.session_state:
+            st.session_state[key] = value
 
-if "file_texts" not in st.session_state:
-    st.session_state.file_texts = {}
+    if not st.session_state.chats:
+        create_chat()
 
-dark = st.session_state.theme == "dark"
 
-# ==========================
-# 主题颜色
-# ==========================
+def create_chat():
 
-if dark:
-    BG = "#0E1119"
-    SIDE = "#171C28"
-    CARD = "#1D2433"
-    TEXT = "#F4F6FB"
-    MUTED = "#AAB4C5"
-    BORDER = "#30394B"
-    INPUT = "#202838"
-else:
-    BG = "#F5F7FC"
-    SIDE = "#FFFFFF"
-    CARD = "#FFFFFF"
-    TEXT = "#182033"
-    MUTED = "#667085"
-    BORDER = "#D9DFEA"
-    INPUT = "#EDF1F8"
-
-ACCENT = "#8378F5"
-
-# ==========================
-# CSS 修复
-# ==========================
-
-st.markdown(
-    f"""
-    <style>
-    :root {{
-        color-scheme: {"dark" if dark else "light"};
-    }}
-
-    html, body,
-    [data-testid="stApp"],
-    [data-testid="stAppViewContainer"],
-    [data-testid="stMain"],
-    .stApp {{
-        background-color: {BG} !important;
-        color: {TEXT} !important;
-    }}
-
-    [data-testid="stHeader"] {{
-        background-color: {BG} !important;
-    }}
-
-    [data-testid="stSidebar"],
-    [data-testid="stSidebarContent"] {{
-        background-color: {SIDE} !important;
-    }}
-
-    [data-testid="stSidebar"] {{
-        border-right: 1px solid {BORDER};
-    }}
-
-    [data-testid="stBottom"],
-    [data-testid="stBottomBlockContainer"],
-    [data-testid="stChatInput"] {{
-        background-color: {BG} !important;
-    }}
-
-    h1, h2, h3, h4, h5, h6,
-    p, label,
-    [data-testid="stMarkdownContainer"],
-    [data-testid="stCaptionContainer"] {{
-        color: {TEXT} !important;
-    }}
-
-    .stButton > button {{
-        background-color: {CARD} !important;
-        color: {TEXT} !important;
-        border: 1px solid {BORDER} !important;
-        border-radius: 12px !important;
-        min-height: 42px;
-    }}
-
-    .stButton > button:hover {{
-        border-color: {ACCENT} !important;
-        color: {ACCENT} !important;
-    }}
-
-    .stButton > button[kind="primary"] {{
-        background-color: {ACCENT} !important;
-        color: #FFFFFF !important;
-        border-color: {ACCENT} !important;
-    }}
-
-    .stButton > button p {{
-        color: inherit !important;
-    }}
-
-    div[data-testid="stChatMessage"] {{
-        background-color: {CARD} !important;
-        border: 1px solid {BORDER};
-        border-radius: 15px;
-        margin-bottom: 12px;
-    }}
-
-    div[data-testid="stChatInput"] textarea,
-    div[data-testid="stTextInput"] input {{
-        background-color: {INPUT} !important;
-        color: {TEXT} !important;
-        border-radius: 12px !important;
-    }}
-
-    input::placeholder,
-    textarea::placeholder {{
-        color: {MUTED} !important;
-        opacity: 1 !important;
-    }}
-
-    [data-testid="stFileUploader"] {{
-        color: {TEXT} !important;
-    }}
-
-    [data-testid="stFileUploaderDropzone"] {{
-        background-color: {CARD} !important;
-        border-color: {BORDER} !important;
-    }}
-
-    [data-testid="stExpander"] {{
-        background-color: {CARD} !important;
-        border: 1px solid {BORDER} !important;
-        border-radius: 12px !important;
-    }}
-
-    .yx-logo {{
-        font-size: 27px;
-        font-weight: 800;
-        color: {TEXT};
-        letter-spacing: -1px;
-    }}
-
-    .yx-subtitle {{
-        font-size: 13px;
-        color: {MUTED};
-        margin-top: 5px;
-    }}
-
-    .yx-hero {{
-        text-align: center;
-        padding: 55px 0 35px;
-    }}
-
-    .yx-hero-title {{
-        font-size: 48px;
-        font-weight: 800;
-        color: {TEXT};
-        letter-spacing: -2px;
-    }}
-
-    .yx-hero-desc {{
-        font-size: 16px;
-        color: {MUTED};
-        margin-top: 10px;
-    }}
-
-    .yx-card {{
-        background: {CARD};
-        border: 1px solid {BORDER};
-        border-radius: 16px;
-        padding: 24px 18px;
-        min-height: 130px;
-    }}
-
-    .yx-card-title {{
-        font-size: 17px;
-        font-weight: 700;
-        color: {TEXT};
-        margin-bottom: 12px;
-    }}
-
-    .yx-card-desc {{
-        font-size: 13px;
-        color: {MUTED};
-        line-height: 1.7;
-    }}
-
-    .yx-footer {{
-        text-align: center;
-        font-size: 12px;
-        color: {MUTED};
-        padding: 25px 0;
-    }}
-
-    </style>
-    """,
-    unsafe_allow_html=True
-)
-
-# ==========================
-# 功能函数
-# ==========================
-
-def new_chat():
     cid = str(uuid.uuid4())
 
     st.session_state.chats[cid] = {
         "title": "新对话",
-        "messages": []
+        "messages": [],
+        "created": datetime.now().isoformat()
     }
 
     st.session_state.active_chat = cid
 
 
-def delete_chat(cid):
-    if cid in st.session_state.chats:
-        del st.session_state.chats[cid]
+initialize()
 
-    st.session_state.file_texts.pop(cid, None)
+# ==========================================
+# 主题
+# ==========================================
 
-    if not st.session_state.chats:
-        new_chat()
-    else:
-        st.session_state.active_chat = next(
-            reversed(st.session_state.chats)
-        )
+dark = st.session_state.theme == "dark"
 
+if dark:
+
+    BG = "#10131B"
+    SIDEBAR = "#171C28"
+    CARD = "#1D2433"
+    INPUT = "#202838"
+    TEXT = "#F4F6FB"
+    MUTED = "#AAB4C5"
+    BORDER = "#30394B"
+
+else:
+
+    BG = "#F5F7FC"
+    SIDEBAR = "#FFFFFF"
+    CARD = "#FFFFFF"
+    INPUT = "#EDF1F8"
+    TEXT = "#182033"
+    MUTED = "#667085"
+    BORDER = "#D9DFEA"
+
+ACCENT = "#8378F5"
+
+# ==========================================
+# CSS
+# ==========================================
+
+st.markdown(
+    f"""
+<style>
+
+:root {{
+    color-scheme: {"dark" if dark else "light"};
+}}
+
+.stApp,
+[data-testid="stAppViewContainer"],
+[data-testid="stMain"],
+[data-testid="stHeader"] {{
+    background-color: {BG} !important;
+}}
+
+.stApp {{
+    color: {TEXT} !important;
+}}
+
+[data-testid="stSidebar"],
+[data-testid="stSidebarContent"] {{
+    background-color: {SIDEBAR} !important;
+}}
+
+[data-testid="stSidebar"] {{
+    border-right: 1px solid {BORDER};
+}}
+
+[data-testid="stBottom"],
+[data-testid="stBottomBlockContainer"] {{
+    background-color: {BG} !important;
+}}
+
+h1, h2, h3, h4, h5, h6,
+p, label,
+[data-testid="stMarkdownContainer"] {{
+    color: {TEXT};
+}}
+
+.yx-logo {{
+    font-size: 28px;
+    font-weight: 800;
+    letter-spacing: -1px;
+    color: {TEXT};
+}}
+
+.yx-subtitle {{
+    font-size: 13px;
+    color: {MUTED};
+    margin-top: 5px;
+}}
+
+.yx-hero {{
+    text-align: center;
+    padding: 55px 10px 35px;
+}}
+
+.yx-hero-title {{
+    font-size: 48px;
+    font-weight: 800;
+    letter-spacing: -2px;
+    color: {TEXT};
+}}
+
+.yx-hero-description {{
+    color: {MUTED};
+    font-size: 15px;
+    margin-top: 12px;
+}}
+
+.yx-card {{
+    background: {CARD};
+    border: 1px solid {BORDER};
+    border-radius: 16px;
+    padding: 22px 18px;
+    min-height: 135px;
+}}
+
+.yx-card-title {{
+    font-size: 17px;
+    font-weight: 700;
+    color: {TEXT};
+    margin-bottom: 12px;
+}}
+
+.yx-card-description {{
+    color: {MUTED};
+    font-size: 13px;
+    line-height: 1.7;
+}}
+
+.stButton > button {{
+    background: {CARD} !important;
+    color: {TEXT} !important;
+    border: 1px solid {BORDER} !important;
+    border-radius: 11px !important;
+    min-height: 40px;
+    transition: all .2s ease;
+}}
+
+.stButton > button:hover {{
+    border-color: {ACCENT} !important;
+    color: {ACCENT} !important;
+}}
+
+.stButton > button[kind="primary"] {{
+    background: {ACCENT} !important;
+    color: #FFFFFF !important;
+    border-color: {ACCENT} !important;
+}}
+
+.stButton > button p {{
+    color: inherit !important;
+}}
+
+[data-testid="stChatMessage"] {{
+    background: {CARD} !important;
+    border: 1px solid {BORDER} !important;
+    border-radius: 15px !important;
+    padding: 15px !important;
+    margin-bottom: 12px;
+}}
+
+[data-testid="stChatInput"] {{
+    background: {BG} !important;
+}}
+
+[data-testid="stChatInput"] textarea {{
+    background: {INPUT} !important;
+    color: {TEXT} !important;
+    border: 1px solid {BORDER} !important;
+    border-radius: 15px !important;
+}}
+
+[data-testid="stTextInput"] input {{
+    background: {INPUT} !important;
+    color: {TEXT} !important;
+    border: 1px solid {BORDER} !important;
+    border-radius: 10px !important;
+}}
+
+[data-testid="stTextInput"] input::placeholder,
+[data-testid="stChatInput"] textarea::placeholder {{
+    color: {MUTED} !important;
+    opacity: 1 !important;
+}}
+
+[data-testid="stExpander"] {{
+    background: {CARD} !important;
+    border: 1px solid {BORDER} !important;
+    border-radius: 12px !important;
+}}
+
+[data-testid="stFileUploaderDropzone"] {{
+    background: {CARD} !important;
+    border-color: {BORDER} !important;
+}}
+
+[data-testid="stCaptionContainer"] {{
+    color: {MUTED} !important;
+}}
+
+.yx-footer {{
+    text-align: center;
+    color: {MUTED};
+    font-size: 12px;
+    padding: 25px 0;
+}}
+
+@media(max-width:768px) {{
+
+    .yx-hero {{
+        padding: 30px 5px;
+    }}
+
+    .yx-hero-title {{
+        font-size: 34px;
+    }}
+
+    .yx-card {{
+        min-height: 100px;
+        padding: 14px;
+    }}
+
+}}
+
+</style>
+""",
+    unsafe_allow_html=True
+)
+
+# ==========================================
+# 文件读取
+# ==========================================
 
 def read_file(file):
+
     name = file.name.lower()
 
     if name.endswith(".pdf"):
+
         try:
+
             from pypdf import PdfReader
 
             reader = PdfReader(
                 io.BytesIO(file.getvalue())
             )
 
-            content = "\n\n".join(
+            return "\n\n".join(
                 page.extract_text() or ""
                 for page in reader.pages
             )
 
-            return content or "该 PDF 没有可提取的文字。"
-
         except Exception as e:
-            return f"PDF 读取失败：{e}"
+
+            return f"PDF读取失败：{e}"
 
     return file.getvalue().decode(
         "utf-8",
@@ -285,9 +308,9 @@ def read_file(file):
     )
 
 
-# ==========================
+# ==========================================
 # 侧边栏
-# ==========================
+# ==========================================
 
 with st.sidebar:
 
@@ -297,7 +320,9 @@ with st.sidebar:
     )
 
     st.markdown(
-        '<div class="yx-subtitle">Your Intelligent Assistant</div>',
+        '<div class="yx-subtitle">'
+        'Your Intelligent Assistant'
+        '</div>',
         unsafe_allow_html=True
     )
 
@@ -308,137 +333,164 @@ with st.sidebar:
         type="primary",
         use_container_width=True
     ):
-        new_chat()
+
+        create_chat()
         st.rerun()
 
     st.divider()
 
-    st.markdown("#### 历史对话")
+    st.markdown("#### 📚 历史对话")
 
     search = st.text_input(
-        "搜索",
-        placeholder="搜索聊天记录...",
+        "搜索聊天",
+        placeholder="搜索历史记录...",
         label_visibility="collapsed"
     )
 
-    for cid, chat in reversed(
-        list(st.session_state.chats.items())
-    ):
+    chat_items = list(
+        st.session_state.chats.items()
+    )[::-1]
 
-        all_text = chat["title"] + " ".join(
+    for cid, chat in chat_items:
+
+        searchable = chat["title"] + " ".join(
             m["content"]
             for m in chat["messages"]
         )
 
-        if search.lower() not in all_text.lower():
+        if search.lower() not in searchable.lower():
             continue
 
-        title = chat["title"][:23]
+        title = chat["title"][:24]
 
         if cid == st.session_state.active_chat:
             title = "● " + title
 
         if st.button(
             title,
-            key="chat_" + cid,
+            key="open_" + cid,
             use_container_width=True
         ):
+
             st.session_state.active_chat = cid
-            st.session_state.rename_chat = None
+            st.session_state.rename_mode = None
             st.rerun()
 
     st.divider()
 
-    st.markdown("#### 设置")
+    st.markdown("#### ⚙️ 设置")
 
     if st.button(
         "☀️ 浅色模式" if dark else "🌙 深色模式",
         use_container_width=True
     ):
+
         st.session_state.theme = (
             "light" if dark else "dark"
         )
+
         st.rerun()
 
     st.divider()
 
-    st.caption("Yx AI · Version 3.1")
+    st.caption("Yx AI · Version 4.0")
 
-# ==========================
+    st.caption("简约科技 · Intelligent Assistant")
+
+
+# ==========================================
 # 当前聊天
-# ==========================
+# ==========================================
 
 active_id = st.session_state.active_chat
+
 chat = st.session_state.chats[active_id]
+
 messages = chat["messages"]
 
-# ==========================
-# 顶部操作栏
-# ==========================
+
+# ==========================================
+# 顶部
+# ==========================================
 
 col1, col2, col3 = st.columns([6, 1, 1])
 
 with col1:
+
     st.markdown("### " + chat["title"])
 
 with col2:
-    if st.button(
-        "✏️ 重命名",
-        use_container_width=True
-    ):
-        st.session_state.rename_chat = active_id
+
+    if st.button("✏️ 重命名"):
+
+        st.session_state.rename_mode = active_id
         st.rerun()
 
 with col3:
-    if st.button(
-        "🗑️ 删除",
-        use_container_width=True
-    ):
-        delete_chat(active_id)
-        st.session_state.rename_chat = None
+
+    if st.button("🗑️ 删除"):
+
+        if len(st.session_state.chats) > 1:
+
+            del st.session_state.chats[active_id]
+
+            st.session_state.uploaded_files.pop(
+                active_id,
+                None
+            )
+
+            st.session_state.active_chat = next(
+                iter(st.session_state.chats)
+            )
+
+        else:
+
+            chat["messages"] = []
+            chat["title"] = "新对话"
+
+        st.session_state.rename_mode = None
         st.rerun()
 
-# ==========================
-# 重命名
-# ==========================
 
-if st.session_state.rename_chat == active_id:
+# ==========================================
+# 重命名
+# ==========================================
+
+if st.session_state.rename_mode == active_id:
 
     with st.form("rename_form"):
 
-        title = st.text_input(
-            "对话名称",
+        new_title = st.text_input(
+            "修改对话名称",
             value=chat["title"]
         )
 
-        save_col, cancel_col = st.columns(2)
-
-        with save_col:
-            save = st.form_submit_button("保存")
-
-        with cancel_col:
-            cancel = st.form_submit_button("取消")
+        save = st.form_submit_button("保存名称")
 
         if save:
-            chat["title"] = title.strip()[:60] or "新对话"
-            st.session_state.rename_chat = None
+
+            chat["title"] = (
+                new_title.strip()[:60] or "新对话"
+            )
+
+            st.session_state.rename_mode = None
             st.rerun()
 
-        if cancel:
-            st.session_state.rename_chat = None
-            st.rerun()
 
-# ==========================
-# 欢迎界面
-# ==========================
+# ==========================================
+# 欢迎页面
+# ==========================================
 
 if not messages:
 
     st.markdown(
         """
         <div class="yx-hero">
-            <div class="yx-hero-title">✦ Yx AI</div>
-            <div class="yx-hero-desc">
+            <div class="yx-hero-title">
+                ✦ Yx AI
+            </div>
+
+            <div class="yx-hero-description">
                 你的 AI 工作与创作空间
             </div>
         </div>
@@ -449,14 +501,15 @@ if not messages:
     c1, c2, c3 = st.columns(3)
 
     with c1:
+
         st.markdown(
             """
             <div class="yx-card">
                 <div class="yx-card-title">
                     💡 探索想法
                 </div>
-                <div class="yx-card-desc">
-                    让复杂问题变得简单，整理思路。
+                <div class="yx-card-description">
+                    整理思路，探索新想法。
                 </div>
             </div>
             """,
@@ -464,14 +517,15 @@ if not messages:
         )
 
     with c2:
+
         st.markdown(
             """
             <div class="yx-card">
                 <div class="yx-card-title">
                     ✍️ 写作助手
                 </div>
-                <div class="yx-card-desc">
-                    写作、翻译、润色与内容创作。
+                <div class="yx-card-description">
+                    写作、翻译、润色和总结。
                 </div>
             </div>
             """,
@@ -479,57 +533,62 @@ if not messages:
         )
 
     with c3:
+
         st.markdown(
             """
             <div class="yx-card">
                 <div class="yx-card-title">
                     📚 知识助手
                 </div>
-                <div class="yx-card-desc">
-                    阅读资料，整理信息与知识。
+                <div class="yx-card-description">
+                    阅读资料，整理知识。
                 </div>
             </div>
             """,
             unsafe_allow_html=True
         )
 
-# ==========================
-# 显示消息
-# ==========================
+
+# ==========================================
+# 显示聊天消息
+# ==========================================
 
 for message in messages:
 
     with st.chat_message(message["role"]):
+
         st.markdown(message["content"])
 
-# ==========================
-# 上传文件
-# ==========================
 
-with st.expander("📎 上传资料"):
+# ==========================================
+# 文件上传
+# ==========================================
+
+with st.expander("📎 上传文件"):
 
     uploaded = st.file_uploader(
-        "支持 TXT、MD、CSV、PDF",
-        type=["txt", "md", "csv", "pdf"],
+        "支持 PDF、TXT、MD、CSV",
+        type=["pdf", "txt", "md", "csv"],
         key="upload_" + active_id
     )
 
-    if uploaded is not None:
+    if uploaded:
 
-        file_text = read_file(uploaded)
+        content = read_file(uploaded)
 
-        st.session_state.file_texts[active_id] = (
-            file_text[:20000]
-        )
+        st.session_state.uploaded_files[active_id] = {
+            "name": uploaded.name,
+            "content": content[:20000]
+        }
 
-        st.success("文件已读取")
+        st.success("文件读取成功！")
 
-        with st.expander("查看文件内容"):
-            st.text(file_text[:3000])
+        st.text(content[:2000])
 
-# ==========================
+
+# ==========================================
 # 聊天输入
-# ==========================
+# ==========================================
 
 prompt = st.chat_input(
     "给 Yx AI 发送消息..."
@@ -543,25 +602,31 @@ if prompt:
     })
 
     if chat["title"] == "新对话":
+
         chat["title"] = prompt[:24]
 
     answer = (
         "你好！我是 Yx AI ✦\n\n"
-        "你的消息已经收到。\n\n"
-        "当前版本是界面演示版，"
-        "还没有连接真正的 AI 模型。\n\n"
-        "聊天、历史记录管理和文件读取功能"
-        "已经可以体验。"
+        "我已经收到你的消息。\n\n"
+        "目前这是 Yx AI 4.0 的界面演示版本，"
+        "尚未连接真正的 AI 模型。\n\n"
+        "我们正在逐步完善模型接入功能。"
     )
 
-    file_text = st.session_state.file_texts.get(
+    uploaded_info = st.session_state.uploaded_files.get(
         active_id
     )
 
-    if file_text:
+    if uploaded_info:
+
         answer += (
-            "\n\n**已读取的文件内容片段：**\n\n"
-            + file_text[:1200]
+            "\n\n**当前上传文件：** "
+            + uploaded_info["name"]
+        )
+
+        answer += (
+            "\n\n**文件内容片段：**\n\n"
+            + uploaded_info["content"][:1200]
         )
 
     messages.append({
@@ -571,14 +636,40 @@ if prompt:
 
     st.rerun()
 
-# ==========================
+
+# ==========================================
+# 导出聊天
+# ==========================================
+
+if messages:
+
+    export_data = {
+        "title": chat["title"],
+        "messages": messages
+    }
+
+    st.download_button(
+        "⬇️ 导出聊天记录",
+        data=json.dumps(
+            export_data,
+            ensure_ascii=False,
+            indent=2
+        ),
+        file_name="yx_ai_chat.json",
+        mime="application/json"
+    )
+
+
+# ==========================================
 # 页脚
-# ==========================
+# ==========================================
 
 st.markdown(
     """
     <div class="yx-footer">
-        Yx AI · Version 3.1 · 简约科技
+        Yx AI · Version 4.0
+        <br>
+        Simple Design · Intelligent Experience
     </div>
     """,
     unsafe_allow_html=True
