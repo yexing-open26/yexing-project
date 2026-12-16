@@ -519,7 +519,7 @@ if prompt:
 
 html("""
 <div class="yx-footer">
-    ✦ Yx AI · Version 6.0
+    st.caption("✦ Yx AI · Version 6.0")
     <br>
     A Simple and Elegant AI Experience
 </div>
