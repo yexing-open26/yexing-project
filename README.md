@@ -1,35 +1,48 @@
-# 🤖 Yexing AI
+# ✦ Yx AI
 
-**Your Personal AI Chat Assistant**
+Your Intelligent AI Assistant.
 
-Yexing AI is an open-source AI chatbot project built with Python and Streamlit.
+Yx AI 是一个基于 Python 和 Streamlit
+开发的简约科技风格 AI 助手项目。
 
-## ✨ Features
+## Features
 
-- 💬 AI-powered conversations
-- 🌏 Chinese and English support
-- 🧠 Conversation context
-- 🎨 Simple and clean interface
-- 🔒 Secure API key configuration
+- Modern Chat Interface
+- Dark Mode
+- Light Mode
+- Multiple Conversations
+- Conversation Search
+- Rename Conversations
+- Delete Conversations
+- File Upload
+- PDF Text Extraction
+- Chat Export
+- Responsive Layout
 
-## 🛠️ Technologies
+## Technologies
 
 - Python
 - Streamlit
-- OpenAI API
+- PyPDF
 
-## 🚀 Project Status
+## Run
 
-Currently under development.
+Install dependencies:
 
-## 🎯 Goals
+pip install -r requirements.txt
 
-Build a simple, useful and user-friendly AI assistant.
+Start application:
 
-## 🔐 Security
+streamlit run app.py
 
-API keys must be stored securely and must never be committed to a public repository.
+## Project Status
 
-## 📜 License
+Version 4.0
 
-License not yet selected.
+目前为界面与会话管理原型，
+尚未连接真实 AI 模型。
+
+## Security
+
+Never upload API keys or passwords
+to a public repository.
