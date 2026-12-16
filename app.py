@@ -3,6 +3,10 @@ import uuid
 import textwrap
 import io
 
+# =====================================
+# 页面配置
+# =====================================
+
 st.set_page_config(
     page_title="Yx AI",
     page_icon="✦",
@@ -10,14 +14,17 @@ st.set_page_config(
     initial_sidebar_state="expanded"
 )
 
-# ==============================
+# =====================================
 # 初始化
-# ==============================
+# =====================================
 
 if "chats" not in st.session_state:
     cid = str(uuid.uuid4())
     st.session_state.chats = {
-        cid: {"title": "新对话", "messages": []}
+        cid: {
+            "title": "新对话",
+            "messages": []
+        }
     }
     st.session_state.active_chat = cid
 
@@ -29,9 +36,9 @@ if "active_chat" not in st.session_state:
 if "uploaded_text" not in st.session_state:
     st.session_state.uploaded_text = ""
 
-# ==============================
-# HTML辅助
-# ==============================
+# =====================================
+# HTML 辅助函数
+# =====================================
 
 def html(content):
     st.markdown(
@@ -39,9 +46,9 @@ def html(content):
         unsafe_allow_html=True
     )
 
-# ==============================
-# 统一UI样式
-# ==============================
+# =====================================
+# 全局 UI 样式
+# =====================================
 
 html("""
 <style>
@@ -49,11 +56,8 @@ html("""
 :root {
     --purple: #a58bea;
     --pink: #f5c9dc;
-    --blue: #d9e9ff;
     --ink: #353344;
     --muted: #9692a5;
-    --glass: rgba(255,255,255,.68);
-    --border: rgba(255,255,255,.85);
 }
 
 .stApp {
@@ -113,6 +117,8 @@ h1, h2, h3, h4, p, label {
     color: #353344;
 }
 
+/* 品牌 */
+
 .yx-brand {
     font-size: 25px;
     font-weight: 800;
@@ -134,9 +140,11 @@ h1, h2, h3, h4, p, label {
     margin-top: 20px;
 }
 
+/* 欢迎区域 */
+
 .yx-hero {
     text-align: center;
-    padding: 95px 10px 22px;
+    padding: 75px 10px 20px;
 }
 
 .yx-orb {
@@ -144,6 +152,7 @@ h1, h2, h3, h4, p, label {
     height: 76px;
     margin: auto;
     border-radius: 50%;
+
     background:
         radial-gradient(
             circle at 30% 25%,
@@ -152,9 +161,11 @@ h1, h2, h3, h4, p, label {
             #c6d9ff 65%,
             #f6d6e8
         );
+
     box-shadow:
         0 12px 35px rgba(164,139,220,.24),
         inset 0 3px 12px white;
+
     border: 3px solid rgba(255,255,255,.8);
 }
 
@@ -171,28 +182,50 @@ h1, h2, h3, h4, p, label {
     margin-top: 10px;
 }
 
-.yx-card {
-    background: rgba(255,255,255,.66);
-    backdrop-filter: blur(20px);
-    border: 1px solid white;
-    border-radius: 18px;
-    padding: 18px;
-    min-height: 100px;
-    box-shadow: 0 5px 20px rgba(110,90,140,.04);
+/* 四个横向功能模块 */
+
+.yx-tools {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: nowrap;
+    justify-content: center;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    margin: 10px auto 12px;
+    overflow-x: auto;
+    padding: 5px 2px;
 }
 
-.yx-card-title {
-    color: #514866;
-    font-size: 14px;
-    font-weight: 650;
-}
+.yx-tool {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    white-space: nowrap;
+    flex: 0 0 auto;
+    padding: 9px 16px;
+    border-radius: 30px;
 
-.yx-card-desc {
-    color: #9993a5;
+    background: rgba(255,255,255,.75);
+    border: 1px solid rgba(255,255,255,.95);
+
+    color: #655875;
     font-size: 12px;
-    line-height: 1.6;
-    margin-top: 9px;
+    font-weight: 500;
+
+    box-shadow:
+        0 3px 12px rgba(130,105,170,.06);
+
+    transition: .2s;
 }
+
+.yx-tool:hover {
+    background: white;
+    border-color: #cbb7f0;
+    transform: translateY(-2px);
+}
+
+/* 按钮 */
 
 .stButton > button {
     background: rgba(255,255,255,.75) !important;
@@ -214,6 +247,8 @@ h1, h2, h3, h4, p, label {
     color: inherit !important;
 }
 
+/* 输入框 */
+
 [data-testid="stTextInput"] input {
     background: rgba(255,255,255,.85) !important;
     border: 1px solid white !important;
@@ -229,7 +264,9 @@ h1, h2, h3, h4, p, label {
     background: rgba(255,255,255,.88) !important;
     border: 1px solid white !important;
     border-radius: 18px !important;
-    box-shadow: 0 8px 28px rgba(120,100,160,.10);
+
+    box-shadow:
+        0 8px 28px rgba(120,100,160,.10);
 }
 
 [data-testid="stChatInput"] textarea {
@@ -237,12 +274,16 @@ h1, h2, h3, h4, p, label {
     color: #514866 !important;
 }
 
+/* 聊天消息 */
+
 [data-testid="stChatMessage"] {
     background: rgba(255,255,255,.72) !important;
     border: 1px solid white !important;
     border-radius: 16px !important;
     padding: 15px !important;
 }
+
+/* 文件上传 */
 
 [data-testid="stExpander"] {
     background: rgba(255,255,255,.65) !important;
@@ -256,6 +297,8 @@ h1, h2, h3, h4, p, label {
     border-radius: 14px !important;
 }
 
+/* 页脚 */
+
 .yx-footer {
     text-align: center;
     color: #aaa2b6;
@@ -263,13 +306,16 @@ h1, h2, h3, h4, p, label {
     padding: 25px;
 }
 
+/* 手机适配 */
+
 @media(max-width:768px) {
+
     .yx-hero {
         padding: 40px 5px 20px;
     }
 
     .yx-title {
-        font-size: 25px;
+        font-size: 23px;
     }
 
     .yx-orb {
@@ -277,22 +323,29 @@ h1, h2, h3, h4, p, label {
         height: 60px;
     }
 
-    .yx-card {
-        padding: 12px;
+    .yx-tools {
+        justify-content: flex-start;
+        gap: 7px;
+    }
+
+    .yx-tool {
+        padding: 8px 11px;
+        font-size: 11px;
     }
 }
 
 </style>
 """)
 
-# ==============================
+# =====================================
 # 侧边导航
-# ==============================
+# =====================================
 
 with st.sidebar:
 
     html("""
     <div class="yx-brand">✦ Yx AI</div>
+
     <div class="yx-subtitle">
         Your Intelligent Assistant
     </div>
@@ -300,7 +353,12 @@ with st.sidebar:
 
     st.write("")
 
-    if st.button("＋ 新建对话", use_container_width=True):
+    # 新建对话
+
+    if st.button(
+        "＋ 新建对话",
+        use_container_width=True
+    ):
 
         cid = str(uuid.uuid4())
 
@@ -311,23 +369,30 @@ with st.sidebar:
 
         st.session_state.active_chat = cid
         st.session_state.uploaded_text = ""
+
         st.rerun()
 
     st.divider()
 
     html('<div class="yx-section">WORKSPACE</div>')
 
-    if st.button("✦ 新建聊天", use_container_width=True):
-        cid = str(uuid.uuid4())
-        st.session_state.chats[cid] = {
-            "title": "新对话",
-            "messages": []
-        }
-        st.session_state.active_chat = cid
-        st.rerun()
+    st.button(
+        "✦ 新建聊天",
+        use_container_width=True,
+        key="workspace_new"
+    )
 
-    st.button("▧ 图片创作", use_container_width=True)
-    st.button("▷ 视频创作", use_container_width=True)
+    st.button(
+        "▧ 图片创作",
+        use_container_width=True,
+        key="workspace_image"
+    )
+
+    st.button(
+        "▷ 视频创作",
+        use_container_width=True,
+        key="workspace_video"
+    )
 
     st.divider()
 
@@ -339,11 +404,13 @@ with st.sidebar:
         label_visibility="collapsed"
     )
 
-    for cid, chat in reversed(
+    # 历史记录
+
+    for cid, chat_item in reversed(
         list(st.session_state.chats.items())
     ):
 
-        title = chat["title"]
+        title = chat_item["title"]
 
         if search.lower() not in title.lower():
             continue
@@ -353,49 +420,60 @@ with st.sidebar:
             key="history_" + cid,
             use_container_width=True
         ):
+
             st.session_state.active_chat = cid
+            st.session_state.uploaded_text = ""
+
             st.rerun()
 
     st.divider()
 
     html('<div class="yx-section">SETTINGS</div>')
 
-    st.caption("Yx AI · Version 6.0")
+    st.caption("Yx AI · Version 7.0")
 
     st.caption("简约 · 优雅 · 智能")
 
-# ==============================
+# =====================================
 # 当前聊天
-# ==============================
+# =====================================
 
 active_id = st.session_state.active_chat
+
 chat = st.session_state.chats[active_id]
+
 messages = chat["messages"]
 
-# ==============================
-# 顶部个人信息
-# ==============================
+# =====================================
+# 顶部信息
+# =====================================
 
 left, right = st.columns([5, 1])
 
 with right:
+
     st.markdown(
-        "<div style='text-align:right;"
-        "color:#81768f;font-size:12px;"
-        "padding-top:8px'>"
-        "✦ Yx AI Pro"
-        "</div>",
+        """
+        <div style="
+            text-align:right;
+            color:#81768f;
+            font-size:12px;
+            padding-top:8px">
+            ✦ Yx AI Pro
+        </div>
+        """,
         unsafe_allow_html=True
     )
 
-# ==============================
+# =====================================
 # 欢迎页面
-# ==============================
+# =====================================
 
 if not messages:
 
     html("""
     <div class="yx-hero">
+
         <div class="yx-orb"></div>
 
         <div class="yx-title">
@@ -405,38 +483,52 @@ if not messages:
         <div class="yx-description">
             欢迎来到 Yx AI，你的专属智能助手
         </div>
+
     </div>
     """)
 
-    prompt = st.chat_input(
-if not messages:
+    # 四个横向模块
 
     html("""
     <div class="yx-tools">
-        <div class="yx-tool">💡 创意探索</div>
-        <div class="yx-tool">🎨 图片创作</div>
-        <div class="yx-tool">🔍 深度研究</div>
-        <div class="yx-tool">✍️ 学习助手</div>
-    </div>
-    """) """)
 
-# ==============================
+        <div class="yx-tool">
+            💡 创意探索
+        </div>
+
+        <div class="yx-tool">
+            🎨 图片创作
+        </div>
+
+        <div class="yx-tool">
+            🔍 深度研究
+        </div>
+
+        <div class="yx-tool">
+            ✍️ 学习助手
+        </div>
+
+    </div>
+    """)
+
+# =====================================
 # 聊天记录
-# ==============================
+# =====================================
 
 for message in messages:
 
     with st.chat_message(message["role"]):
+
         st.markdown(message["content"])
 
-# ==============================
+# =====================================
 # 文件上传
-# ==============================
+# =====================================
 
-with st.expander("＋ 上传资料"):
+with st.expander("📎 上传资料"):
 
     uploaded = st.file_uploader(
-        "上传 PDF、TXT、MD、CSV",
+        "上传 PDF、TXT、MD、CSV 文件",
         type=["pdf", "txt", "md", "csv"],
         key="upload_" + active_id
     )
@@ -467,18 +559,18 @@ with st.expander("＋ 上传资料"):
 
             st.session_state.uploaded_text = content[:20000]
 
-            st.success("文件读取成功")
+            st.success("文件读取成功！")
 
         except Exception as e:
 
-            st.error(str(e))
+            st.error("文件读取失败：" + str(e))
 
-# ==============================
+# =====================================
 # 聊天输入
-# ==============================
+# =====================================
 
 prompt = st.chat_input(
-    "Ask anything..."
+    "给 Yx AI 发送消息..."
 )
 
 if prompt:
@@ -489,15 +581,20 @@ if prompt:
     })
 
     if chat["title"] == "新对话":
+
         chat["title"] = prompt[:24]
+
+    # 演示回复
 
     answer = (
         "你好！我是 Yx AI ✦\n\n"
         "我已经收到你的消息。\n\n"
-        "当前版本的 AI 模型尚未接入，"
+        "当前版本尚未连接真实 AI 模型，"
         "目前使用的是演示回复。\n\n"
         "后续可以接入真实 AI 模型。"
     )
+
+    # 文件内容
 
     if st.session_state.uploaded_text:
 
@@ -513,53 +610,18 @@ if prompt:
 
     st.rerun()
 
-# ==============================
+# =====================================
 # 页脚
-# ==============================
+# =====================================
 
 html("""
 <div class="yx-footer">
-    st.caption("✦ Yx AI · Version 6.0")
+
+    ✦ Yx AI · Version 7.0
+
     <br>
+
     A Simple and Elegant AI Experience
+
 </div>
 """)
-.yx-tools {
-    display: flex;
-    flex-direction: row;
-    flex-wrap: nowrap;
-    justify-content: center;
-    align-items: center;
-    gap: 12px;
-    width: 100%;
-    margin: 10px auto 8px;
-}
-
-.yx-tool {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    white-space: nowrap;
-    flex: 0 1 auto;
-    padding: 9px 18px;
-    border-radius: 30px;
-    background: rgba(255,255,255,.75);
-    border: 1px solid white;
-    color: #655875;
-    font-size: 13px;
-    box-shadow: 0 3px 12px rgba(130,105,170,.06);
-}
-
-@media(max-width:600px) {
-    .yx-tools {
-        justify-content: flex-start;
-        gap: 7px;
-        overflow-x: auto;
-    }
-
-    .yx-tool {
-        padding: 8px 11px;
-        font-size: 11px;
-        flex-shrink: 0;
-    }
-}
