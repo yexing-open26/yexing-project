@@ -408,47 +408,17 @@ if not messages:
     </div>
     """)
 
-    c1, c2, c3, c4 = st.columns(4)
+    prompt = st.chat_input(
+if not messages:
 
-    with c1:
-        html("""
-        <div class="yx-card">
-            <div class="yx-card-title">✦ 创意探索</div>
-            <div class="yx-card-desc">
-                探索灵感与新想法
-            </div>
-        </div>
-        """)
-
-    with c2:
-        html("""
-        <div class="yx-card">
-            <div class="yx-card-title">▧ 图片创作</div>
-            <div class="yx-card-desc">
-                视觉创意与设计
-            </div>
-        </div>
-        """)
-
-    with c3:
-        html("""
-        <div class="yx-card">
-            <div class="yx-card-title">⌕ 深度研究</div>
-            <div class="yx-card-desc">
-                分析与知识整理
-            </div>
-        </div>
-        """)
-
-    with c4:
-        html("""
-        <div class="yx-card">
-            <div class="yx-card-title">✎ 学习助手</div>
-            <div class="yx-card-desc">
-                学习、写作与翻译
-            </div>
-        </div>
-        """)
+    html("""
+    <div class="yx-tools">
+        <div class="yx-tool">💡 创意探索</div>
+        <div class="yx-tool">🎨 图片创作</div>
+        <div class="yx-tool">🔍 深度研究</div>
+        <div class="yx-tool">✍️ 学习助手</div>
+    </div>
+    """) """)
 
 # ==============================
 # 聊天记录
@@ -554,3 +524,42 @@ html("""
     A Simple and Elegant AI Experience
 </div>
 """)
+.yx-tools {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: nowrap;
+    justify-content: center;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    margin: 10px auto 8px;
+}
+
+.yx-tool {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    white-space: nowrap;
+    flex: 0 1 auto;
+    padding: 9px 18px;
+    border-radius: 30px;
+    background: rgba(255,255,255,.75);
+    border: 1px solid white;
+    color: #655875;
+    font-size: 13px;
+    box-shadow: 0 3px 12px rgba(130,105,170,.06);
+}
+
+@media(max-width:600px) {
+    .yx-tools {
+        justify-content: flex-start;
+        gap: 7px;
+        overflow-x: auto;
+    }
+
+    .yx-tool {
+        padding: 8px 11px;
+        font-size: 11px;
+        flex-shrink: 0;
+    }
+}
