@@ -1,11 +1,11 @@
-import streamlit as st
-import uuid
 import os
+import uuid
 import io
+import streamlit as st
 from openai import OpenAI
 
 # ==========================================
-# YX AI ULTIMATE
+# Yx AI 9.0
 # ==========================================
 
 st.set_page_config(
@@ -14,6 +14,16 @@ st.set_page_config(
     layout="wide",
     initial_sidebar_state="expanded"
 )
+
+MODES = {
+    "智能聊天": "请作为可靠、友好、清晰的通用 AI 助手回答问题。",
+    "创意探索": "帮助用户探索创意、发散思路，给出具体可执行的方案。",
+    "图片创作": "帮助用户设计图片主题、构图、色彩和图片生成提示词。",
+    "深度研究": "深入分析问题，区分事实、推断和不确定内容。",
+    "学习助手": "作为耐心的学习助手，循序渐进地解释知识。"
+}
+
+SUPPORTED_TYPES = ["pdf", "txt", "md", "csv", "docx"]
 
 # ==========================================
 # 初始化
@@ -29,46 +39,67 @@ if "chats" not in st.session_state:
     }
     st.session_state.active_chat = cid
 
-if "active_chat" not in st.session_state:
+if not st.session_state.chats:
+    cid = str(uuid.uuid4())
+    st.session_state.chats[cid] = {
+        "title": "新对话",
+        "messages": []
+    }
+    st.session_state.active_chat = cid
+
+if st.session_state.get("active_chat") not in st.session_state.chats:
     st.session_state.active_chat = next(
         iter(st.session_state.chats)
     )
 
-if "selected_mode" not in st.session_state:
-    st.session_state.selected_mode = "智能聊天"
+if "mode_choice" not in st.session_state:
+    st.session_state.mode_choice = "智能聊天"
 
 # ==========================================
 # API 配置
 # ==========================================
 
-try:
-    API_KEY = st.secrets["OPENAI_API_KEY"]
-except Exception:
-    API_KEY = os.getenv("OPENAI_API_KEY", "")
+def get_secret(name, default=""):
+    try:
+        value = st.secrets.get(name, default)
+        return str(value).strip() if value else default
+    except Exception:
+        return os.getenv(name, default).strip()
 
-try:
-    MODEL = st.secrets["OPENAI_MODEL"]
-except Exception:
-    MODEL = os.getenv("OPENAI_MODEL", "gpt-4o-mini")
 
-client = OpenAI(api_key=API_KEY) if API_KEY else None
+API_KEY = get_secret("OPENAI_API_KEY")
+MODEL = get_secret("OPENAI_MODEL", "gpt-4o-mini")
+BASE_URL = get_secret("OPENAI_BASE_URL")
+
+
+def make_client():
+    if not API_KEY:
+        return None
+
+    config = {"api_key": API_KEY}
+
+    if BASE_URL:
+        config["base_url"] = BASE_URL
+
+    return OpenAI(**config)
+
 
 # ==========================================
 # 文件读取
 # ==========================================
 
-def read_file(file):
+def extract_file_text(uploaded_file):
 
-    name = file.name.lower()
-    data = file.getvalue()
+    name = uploaded_file.name.lower()
+    raw = uploaded_file.getvalue()
 
     if name.endswith(".pdf"):
 
         from pypdf import PdfReader
 
-        reader = PdfReader(io.BytesIO(data))
+        reader = PdfReader(io.BytesIO(raw))
 
-        return "\n".join(
+        text = "\n".join(
             page.extract_text() or ""
             for page in reader.pages
         )
@@ -77,57 +108,65 @@ def read_file(file):
 
         from docx import Document
 
-        doc = Document(io.BytesIO(data))
+        document = Document(io.BytesIO(raw))
 
-        return "\n".join(
-            p.text for p in doc.paragraphs
+        text = "\n".join(
+            p.text for p in document.paragraphs
         )
 
     elif name.endswith((".txt", ".md", ".csv")):
 
-        return data.decode(
-            "utf-8",
+        text = raw.decode(
+            "utf-8-sig",
             errors="replace"
         )
 
-    return "暂不支持此文件格式。"
+    else:
+        raise ValueError("不支持此文件格式")
+
+    text = text.strip()
+
+    if not text:
+        return "文件中没有提取到可读取的文本。"
+
+    return text[:16000]
+
 
 # ==========================================
-# CSS + 动态灵感球
+# UI 样式
 # ==========================================
 
-st.html("""
+st.markdown("""
 <style>
 
 :root {
-    --purple: #a78bdf;
-    --pink: #f2c9df;
-    --text: #514866;
-    --muted: #9992a8;
+    --yx-ink: #514866;
+    --yx-muted: #9690a4;
+    --yx-purple: #a58bea;
 }
 
 .stApp {
     background:
         radial-gradient(
-            circle at 5% 5%,
-            #eadbff 0,
-            transparent 38%
+            circle at 8% 7%,
+            rgba(224,202,255,.72),
+            transparent 34%
         ),
         radial-gradient(
-            circle at 95% 8%,
-            #ffe2ec 0,
-            transparent 38%
+            circle at 92% 8%,
+            rgba(255,220,232,.76),
+            transparent 35%
         ),
         radial-gradient(
-            circle at 50% 100%,
-            #e0eaff 0,
-            transparent 45%
+            circle at 55% 100%,
+            rgba(214,230,255,.72),
+            transparent 43%
         ),
         linear-gradient(
             135deg,
-            #faf5ff,
-            #fff5f5,
-            #f0f5ff
+            #fbf7ff,
+            #fff7f7,
+            #f4f7ff
         );
 }
 
@@ -135,142 +174,150 @@ st.html("""
     background: transparent !important;
 }
 
+[data-testid="stAppViewContainer"],
+[data-testid="stMain"] {
+    background: transparent !important;
+}
+
 [data-testid="stSidebar"] {
-    background: rgba(255,255,255,.68) !important;
-    backdrop-filter: blur(25px);
-    border-right: 1px solid white;
+    background: rgba(255,255,255,.66) !important;
+    backdrop-filter: blur(22px);
+    border-right: 1px solid rgba(255,255,255,.9);
 }
 
 [data-testid="stSidebarContent"] {
     background: transparent !important;
 }
 
-[data-testid="stMain"] {
-    background: transparent !important;
-}
-
 [data-testid="stMainBlockContainer"] {
-    max-width: 1150px;
-    padding-top: 30px;
+    max-width: 1120px;
+    padding-top: 1.4rem;
+    padding-bottom: 6rem;
 }
 
-h1,h2,h3,h4,p,label {
-    color: #514866 !important;
+h1, h2, h3, h4, p, label {
+    color: var(--yx-ink);
 }
 
 /* 品牌 */
 
 .yx-brand {
+    color: #51466e;
     font-size: 27px;
     font-weight: 800;
-    letter-spacing: -1px;
-    color: #51466e;
+    letter-spacing: -.8px;
 }
 
 .yx-subtitle {
-    font-size: 12px;
     color: #9993a8;
-    margin-top: 7px;
+    font-size: 12px;
+    margin-top: 5px;
 }
 
 .yx-section {
     color: #a19aad;
-    font-size: 11px;
-    font-weight: 700;
-    letter-spacing: 1.5px;
-    margin: 18px 0 12px;
+    font-size: 10px;
+    font-weight: 750;
+    letter-spacing: 1.6px;
+    margin: 18px 0 10px;
 }
 
-/* 动态灵感球 */
+/* 灵感球 */
 
-.yx-orb-area {
-    height: 145px;
+.yx-hero {
+    text-align: center;
+    padding: 50px 10px 20px;
+}
+
+.yx-orb-stage {
+    width: 150px;
+    height: 150px;
+    margin: 0 auto 14px;
     display: flex;
     align-items: center;
     justify-content: center;
     position: relative;
-    margin: 0 auto;
+}
+
+.yx-orb-glow {
+    position: absolute;
+    width: 132px;
+    height: 132px;
+    border-radius: 50%;
+    background: rgba(197,170,255,.30);
+    filter: blur(25px);
+    animation: yxGlow 4s ease-in-out infinite;
+}
+
+.yx-orb-ring {
+    position: absolute;
+    width: 112px;
+    height: 112px;
+    border: 1px solid rgba(174,148,224,.38);
+    border-radius: 50%;
+    animation: yxSpin 14s linear infinite;
+}
+
+.yx-orb-ring:after {
+    content: "";
+    position: absolute;
+    width: 8px;
+    height: 8px;
+    left: 15px;
+    top: 14px;
+    border-radius: 50%;
+    background: #d6baff;
+    box-shadow: 0 0 12px #c5a4ff;
 }
 
 .yx-orb {
     width: 76px;
     height: 76px;
-    position: relative;
     border-radius: 50%;
+    position: relative;
 
     background:
         radial-gradient(
             circle at 28% 22%,
-            #ffffff 0%,
-            #f9edff 18%,
-            #dfcaff 43%,
-            #c6d4ff 68%,
-            #f5d5e9 100%
+            #fff,
+            #f8eaff 22%,
+            #dfccff 48%,
+            #c8d9ff 73%,
+            #f6d8eb
         );
 
     box-shadow:
-        0 0 18px rgba(184,153,255,.55),
-        0 0 48px rgba(217,184,255,.45),
-        inset 0 5px 15px rgba(255,255,255,.95);
+        0 0 24px rgba(180,151,242,.42),
+        0 12px 32px rgba(160,135,220,.18),
+        inset 0 4px 14px white;
 
     animation:
         yxFloat 4s ease-in-out infinite,
-        yxPulse 3s ease-in-out infinite;
+        yxPulse 3.6s ease-in-out infinite;
 }
 
 .yx-orb:before {
     content: "";
     position: absolute;
-    width: 22px;
+    width: 24px;
     height: 13px;
     top: 13px;
-    left: 15px;
+    left: 14px;
     border-radius: 50%;
-    background: rgba(255,255,255,.85);
+    background: rgba(255,255,255,.9);
     filter: blur(5px);
 }
 
 .yx-orb:after {
     content: "";
     position: absolute;
-    width: 10px;
-    height: 10px;
-    right: -10px;
-    top: 7px;
+    width: 9px;
+    height: 9px;
+    right: -7px;
+    top: 8px;
     border-radius: 50%;
     background: white;
-    box-shadow: 0 0 15px #d7c5ff;
-}
-
-.yx-orbit {
-    position: absolute;
-    width: 112px;
-    height: 112px;
-    border-radius: 50%;
-    border: 1px solid rgba(180,153,230,.35);
-    animation: yxSpin 12s linear infinite;
-}
-
-.yx-orbit:after {
-    content: "";
-    position: absolute;
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background: #d9bfff;
-    top: 12px;
-    left: 17px;
-    box-shadow: 0 0 12px #c5a9ff;
-}
-
-.yx-glow {
-    position: absolute;
-    width: 125px;
-    height: 125px;
-    border-radius: 50%;
-    background: rgba(207,179,255,.18);
-    filter: blur(28px);
-    animation: yxGlow 4s ease-in-out infinite;
+    box-shadow: 0 0 13px #d5bdff;
 }
 
 @keyframes yxFloat {
@@ -278,7 +325,7 @@ h1,h2,h3,h4,p,label {
         transform: translateY(0);
     }
     50% {
-        transform: translateY(-13px);
+        transform: translateY(-11px);
     }
 }
 
@@ -287,7 +334,7 @@ h1,h2,h3,h4,p,label {
         scale: 1;
     }
     50% {
-        scale: 1.07;
+        scale: 1.055;
     }
 }
 
@@ -303,144 +350,129 @@ h1,h2,h3,h4,p,label {
 @keyframes yxGlow {
     0%,100% {
         opacity: .45;
-        scale: .85;
+        transform: scale(.88);
     }
     50% {
-        opacity: 1;
-        scale: 1.2;
+        opacity: .95;
+        transform: scale(1.12);
     }
 }
 
 /* 欢迎文字 */
 
-.yx-welcome {
-    text-align: center;
-    padding: 5px 0 24px;
-}
-
 .yx-title {
-    font-size: 29px;
-    font-weight: 650;
     color: #514866;
-    letter-spacing: -.5px;
+    font-size: clamp(23px, 3vw, 31px);
+    font-weight: 720;
+    letter-spacing: -.7px;
+    line-height: 1.35;
 }
 
 .yx-description {
-    font-size: 13px;
     color: #9992a8;
-    margin-top: 12px;
+    font-size: 13px;
+    margin-top: 10px;
 }
 
-/* 功能胶囊 */
+/* 模式选择 */
 
-.yx-tools-label {
+.yx-mode-caption {
+    color: #a29aae;
     text-align: center;
-    font-size: 11px;
-    color: #aaa1b5;
-    margin: 10px 0 8px;
+    font-size: 10px;
+    letter-spacing: 1.3px;
+    margin: 8px 0 6px;
 }
 
-/* Streamlit 按钮 */
+div[data-testid="stPills"] button {
+    border-radius: 999px !important;
+    border: 1px solid rgba(255,255,255,.95) !important;
+    background: rgba(255,255,255,.72) !important;
+    color: #665b78 !important;
+    min-height: 36px !important;
+    font-size: 12px !important;
+    padding: 5px 14px !important;
+}
+
+div[data-testid="stPills"] button[aria-pressed="true"] {
+    background: rgba(178,153,229,.22) !important;
+    border-color: rgba(167,139,223,.55) !important;
+    color: #5c4a80 !important;
+}
+
+/* 按钮 */
 
 .stButton > button {
-    background: rgba(255,255,255,.72) !important;
+    border-radius: 13px !important;
     border: 1px solid rgba(255,255,255,.95) !important;
-    border-radius: 30px !important;
-    color: #665a79 !important;
-    font-size: 12px !important;
-    min-height: 39px;
-    transition: .25s;
-    box-shadow: 0 3px 12px rgba(120,100,160,.05);
+    background: rgba(255,255,255,.72) !important;
+    color: #665b78 !important;
+    transition: .2s ease;
 }
 
 .stButton > button:hover {
+    border-color: #cbb8ee !important;
     background: white !important;
-    border-color: #c7b0ec !important;
-    transform: translateY(-2px);
+    color: #715a9a !important;
+    transform: translateY(-1px);
 }
 
 .stButton > button p {
     color: inherit !important;
 }
 
-/* 左侧历史对话 */
+/* 历史搜索 */
 
 [data-testid="stSidebar"] [data-testid="stTextInput"] input {
-    background: rgba(255,255,255,.78) !important;
-    border: 1px solid rgba(210,198,230,.75) !important;
-    border-radius: 13px !important;
-    color: #514866 !important;
-    min-height: 42px;
+    background: rgba(255,255,255,.8) !important;
+    border: 1px solid rgba(220,210,235,.85) !important;
+    border-radius: 12px !important;
+    color: var(--yx-ink) !important;
 }
 
-[data-testid="stSidebar"] .stButton > button {
-    justify-content: flex-start !important;
-    text-align: left !important;
-    background: rgba(255,255,255,.52) !important;
-    border: 1px solid rgba(255,255,255,.82) !important;
-    border-radius: 13px !important;
-    min-height: 42px;
-    padding: 7px 13px !important;
-    box-shadow: 0 3px 12px rgba(120,100,160,.04);
-}
-
-[data-testid="stSidebar"] .stButton > button[kind="primary"] {
-    background: rgba(167,139,223,.18) !important;
-    border: 1px solid rgba(167,139,223,.48) !important;
-    color: #5d4b83 !important;
-    font-weight: 650 !important;
-}
-
-/* 输入框上方模式选择 */
-
-.yx-mode-label {
-    color: #8e83a2;
-    font-size: 11px;
-    margin: 0 0 4px 4px;
-}
-
-[data-testid="stSelectbox"] > div > div {
-    background: rgba(255,255,255,.92) !important;
-    border: 1px solid rgba(255,255,255,.98) !important;
-    border-radius: 18px !important;
-    color: #514866 !important;
-    box-shadow: 0 5px 18px rgba(120,100,160,.07);
-}
+/* 输入框 */
 
 [data-testid="stChatInput"] > div {
-    background: rgba(255,255,255,.92) !important;
-    border: 1px solid white !important;
+    background: rgba(255,255,255,.94) !important;
+    border: 1px solid rgba(255,255,255,.98) !important;
     border-radius: 20px !important;
-    box-shadow: 0 8px 30px rgba(120,100,160,.10);
+    box-shadow: 0 8px 28px rgba(120,100,160,.10);
 }
 
 [data-testid="stChatInput"] textarea {
-    color: #514866 !important;
+    color: var(--yx-ink) !important;
     background: transparent !important;
 }
 
+/* 消息 */
+
 [data-testid="stChatMessage"] {
     background: rgba(255,255,255,.72) !important;
-    border: 1px solid white !important;
+    border: 1px solid rgba(255,255,255,.95) !important;
     border-radius: 17px !important;
-    padding: 16px !important;
+    padding: 14px 16px !important;
 }
 
 /* 页脚 */
 
 .yx-footer {
-    text-align: center;
     color: #aaa2b6;
+    text-align: center;
     font-size: 11px;
-    padding: 24px;
+    line-height: 1.8;
+    padding: 18px 0 28px;
 }
 
 /* 手机适配 */
 
 @media(max-width:768px) {
 
-    .yx-orb-area {
-        height: 120px;
+    .yx-hero {
+        padding: 28px 4px 16px;
+    }
+
+    .yx-orb-stage {
+        height: 125px;
     }
 
     .yx-orb {
@@ -448,18 +480,16 @@ h1,h2,h3,h4,p,label {
         height: 65px;
     }
 
-    .yx-title {
-        font-size: 22px;
-    }
-
-    .yx-tools-mobile {
-        gap: 5px;
+    [data-testid="stMainBlockContainer"] {
+        padding-left: 1rem;
+        padding-right: 1rem;
     }
 
 }
 
 </style>
-""")
+""", unsafe_allow_html=True)
+
 
 # ==========================================
 # 侧边栏
@@ -467,82 +497,129 @@ h1,h2,h3,h4,p,label {
 
 with st.sidebar:
 
-    st.html("""
-    <div class="yx-brand">✦ Yx AI</div>
-    <div class="yx-subtitle">
-        Your Intelligent Assistant
-    </div>
-    """)
+    st.markdown(
+        '<div class="yx-brand">✦ Yx AI</div>'
+        '<div class="yx-subtitle">'
+        'Your Intelligent Assistant'
+        '</div>',
+        unsafe_allow_html=True
+    )
 
     st.write("")
 
     if st.button(
-        "＋ 新建对话",
-        use_container_width=True
+        "＋  新建对话",
+        use_container_width=True,
+        key="new_chat"
     ):
 
-        cid = str(uuid.uuid4())
+        new_id = str(uuid.uuid4())
 
-        st.session_state.chats[cid] = {
+        st.session_state.chats[new_id] = {
             "title": "新对话",
             "messages": []
         }
 
-        st.session_state.active_chat = cid
-        st.session_state.selected_mode = "智能聊天"
-        st.session_state.mode_selector = "智能聊天"
+        st.session_state.active_chat = new_id
+        st.session_state.mode_choice = "智能聊天"
 
         st.rerun()
 
     st.divider()
 
-    st.html('<div class="yx-section">WORKSPACE</div>')
-
-    st.caption("智能工作空间")
-
-    st.divider()
-
-    st.html('<div class="yx-section">MY CHATS</div>')
-
-    search = st.text_input(
-        "搜索历史",
-        placeholder="搜索历史对话...",
-        label_visibility="collapsed"
+    st.markdown(
+        '<div class="yx-section">MY CHATS</div>',
+        unsafe_allow_html=True
     )
 
-    for cid, item in reversed(
+    search_text = st.text_input(
+        "搜索历史对话",
+        placeholder="搜索历史对话…",
+        label_visibility="collapsed",
+        key="history_search"
+    )
+
+    for chat_id, chat_item in reversed(
         list(st.session_state.chats.items())
     ):
 
-        if search.lower() not in item["title"].lower():
+        title = chat_item.get("title", "新对话")
+
+        if (
+            search_text
+            and search_text.casefold() not in title.casefold()
+        ):
             continue
 
-        if st.button(
-            "◉  " + item["title"][:22],
-            key="chat_" + cid,
-            use_container_width=True,
-            type="primary" if cid == st.session_state.active_chat else "secondary"
-        ):
+        name_col, delete_col = st.columns([5, 1])
 
-            st.session_state.active_chat = cid
-            st.rerun()
+        with name_col:
+
+            if st.button(
+                ("● " if chat_id == st.session_state.active_chat else "")
+                + title[:25],
+                key=f"open_{chat_id}",
+                use_container_width=True,
+                type=(
+                    "primary"
+                    if chat_id == st.session_state.active_chat
+                    else "secondary"
+                )
+            ):
+
+                st.session_state.active_chat = chat_id
+                st.rerun()
+
+        with delete_col:
+
+            if st.button(
+                "×",
+                key=f"delete_{chat_id}",
+                help="删除这段对话"
+            ):
+
+                del st.session_state.chats[chat_id]
+
+                if st.session_state.active_chat == chat_id:
+
+                    if st.session_state.chats:
+
+                        st.session_state.active_chat = next(
+                            iter(st.session_state.chats)
+                        )
+
+                    else:
+
+                        replacement_id = str(uuid.uuid4())
+
+                        st.session_state.chats[replacement_id] = {
+                            "title": "新对话",
+                            "messages": []
+                        }
+
+                        st.session_state.active_chat = replacement_id
+
+                st.rerun()
 
     st.divider()
 
-    st.html("""
-    <div class="yx-section">SETTINGS</div>
-    """)
+    st.markdown(
+        '<div class="yx-section">ABOUT</div>',
+        unsafe_allow_html=True
+    )
 
-    st.caption("✦ Yx AI · Version 8.0")
-    st.caption("Simple · Elegant · Intelligent")
+    st.caption("✦ Yx AI · Version 9.0")
+    st.caption("简约 · 优雅 · 智能")
+
 
 # ==========================================
-# 当前聊天
+# 当前对话
 # ==========================================
 
 active_id = st.session_state.active_chat
 chat = st.session_state.chats[active_id]
 messages = chat["messages"]
+
 
 # ==========================================
 # 欢迎页面
@@ -550,18 +627,18 @@ messages = chat["messages"]
 
 if not messages:
 
-    st.html("""
-    <div class="yx-orb-area">
+    st.markdown("""
+    <div class="yx-hero">
 
-        <div class="yx-glow"></div>
+        <div class="yx-orb-stage">
 
-        <div class="yx-orbit"></div>
+            <div class="yx-orb-glow"></div>
 
-        <div class="yx-orb"></div>
+            <div class="yx-orb-ring"></div>
 
-    </div>
+            <div class="yx-orb"></div>
 
-    <div class="yx-welcome">
+        </div>
 
         <div class="yx-title">
             What would you like help with first?
@@ -572,253 +649,123 @@ if not messages:
         </div>
 
     </div>
-    """)
-
-    st.html("""
-    <div class="yx-tools-label">
-        EXPLORE YOUR IDEAS
-    </div>
-    """)
-
-    c1, c2, c3, c4 = st.columns(4)
-
-    with c1:
-        if st.button("✦ 创意探索", use_container_width=True):
-            st.session_state.selected_mode = "创意探索"
-            st.session_state.mode_selector = "创意探索"
-            st.rerun()
-
-    with c2:
-        if st.button("🎨 图片创作", use_container_width=True):
-            st.session_state.selected_mode = "图片创作"
-            st.session_state.mode_selector = "图片创作"
-            st.rerun()
-
-    with c3:
-        if st.button("⌕ 深度研究", use_container_width=True):
-            st.session_state.selected_mode = "深度研究"
-            st.session_state.mode_selector = "深度研究"
-            st.rerun()
-
-    with c4:
-        if st.button("✎ 学习助手", use_container_width=True):
-            st.session_state.selected_mode = "学习助手"
-            st.session_state.mode_selector = "学习助手"
-            st.rerun()
+    """, unsafe_allow_html=True)
 
 else:
+
+    st.markdown(
+        f"<div style='padding:8px 2px 16px;"
+        f"color:#756987;font-size:18px;font-weight:650'>"
+        f"{chat['title']}</div>",
+        unsafe_allow_html=True
+    )
 
     for message in messages:
 
         with st.chat_message(message["role"]):
             st.markdown(message["display"])
 
+
 # ==========================================
-# 输入框模式选择
+# 唯一模式选择栏
 # ==========================================
 
-mode_options = [
-    "智能聊天",
-    "创意探索",
-    "图片创作",
-    "深度研究",
-    "学习助手"
-]
+st.markdown(
+    '<div class="yx-mode-caption">选择当前模式</div>',
+    unsafe_allow_html=True
+)
 
-if "mode_selector" not in st.session_state:
-    st.session_state.mode_selector = st.session_state.selected_mode
+selected_mode = st.pills(
+    "当前模式",
+    options=list(MODES.keys()),
+    selection_mode="single",
+    key="mode_choice",
+    label_visibility="collapsed"
+)
 
-mode_col, spacer_col = st.columns([1.15, 4.85])
+if selected_mode not in MODES:
+    selected_mode = "智能聊天"
 
-with mode_col:
-    st.selectbox(
-        "选择模式",
-        mode_options,
-        key="mode_selector",
-        label_visibility="collapsed"
-    )
-
-st.session_state.selected_mode = st.session_state.mode_selector
 
 # ==========================================
 # 聊天输入 + 文件上传
 # ==========================================
 
 prompt = st.chat_input(
-    "Ask anything...",
+    "给 Yx AI 发送消息…",
     accept_file="multiple",
-    file_type=[
-        "pdf",
-        "txt",
-        "md",
-        "csv",
-        "docx"
-    ]
+    file_type=SUPPORTED_TYPES
 )
 
 if prompt:
 
-    user_text = prompt.text or ""
+    user_text = (prompt.text or "").strip()
 
-    attachments = []
-    file_context = []
+    uploaded_files = list(prompt.files or [])
 
-    for file in prompt.files:
+    extracted_parts = []
+    file_names = []
 
-        attachments.append(file.name)
+    for uploaded in uploaded_files:
+
+        file_names.append(uploaded.name)
 
         try:
 
-            content = read_file(file)
-
-            file_context.append(
-                f"\n\n文件名称：{file.name}\n"
-                f"文件内容：\n{content[:12000]}"
+            extracted_parts.append(
+                f"\n\n[附件：{uploaded.name}]\n"
+                + extract_file_text(uploaded)
             )
 
-        except Exception as e:
+        except Exception as exc:
 
-            file_context.append(
-                f"\n文件 {file.name} 读取失败：{e}"
+            extracted_parts.append(
+                f"\n\n[附件：{uploaded.name} 读取失败："
+                f"{str(exc)[:300]}]"
             )
 
-    if not user_text.strip() and not attachments:
-
+    if not user_text and not uploaded_files:
         st.stop()
 
-    if not user_text.strip():
-        user_text = "请阅读我上传的文件并总结重点。"
+    if not user_text:
+
+        user_text = (
+            "请阅读我上传的资料，提炼重点并回答其中值得注意的内容。"
+        )
 
     display_text = user_text
 
-    if attachments:
+    if file_names:
 
         display_text += (
-            "\n\n📎 附件："
-            + "、".join(attachments)
+            "\n\n📎 已上传："
+            + "、".join(file_names)
         )
 
-    full_text = user_text + "".join(file_context)
+    api_content = user_text + "".join(extracted_parts)
 
     messages.append({
         "role": "user",
-        "content": full_text,
+        "content": api_content,
         "display": display_text
     })
 
     if chat["title"] == "新对话":
 
-        chat["title"] = user_text[:24]
+        chat["title"] = user_text.replace("\n", " ")[:26] or "文件分析"
 
     with st.chat_message("user"):
-
         st.markdown(display_text)
 
     with st.chat_message("assistant"):
 
-        if not client:
+        if not API_KEY:
 
-            answer = (
-                "✦ Yx AI\n\n"
-                "界面已经准备好了！\n\n"
-                "但还没有配置 AI API Key。\n"
-                "请先在 Streamlit 的 App Settings → Secrets "
-                "中配置 OPENAI_API_KEY，才能启用真实 AI 对话。"
-            )
+            answer = """
+Yx AI 的界面和对话功能已就绪，但尚未连接 AI 服务。
 
-            st.markdown(answer)
+请在 Streamlit 应用的 Settings → Secrets 中添加：
 
-        else:
-
-            mode_instructions = {
-                "智能聊天": "请作为友好的智能助手回答问题。",
-                "创意探索": "请帮助用户探索创意，提供清晰且有启发性的思路。",
-                "图片创作": "请帮助用户设计图片创意、构图和生成提示词。不要声称已经生成图片。",
-                "深度研究": "请深入分析问题，区分事实、推断和不确定信息。",
-                "学习助手": "请作为耐心的学习助手，分步骤解释知识。"
-            }
-
-            api_messages = [
-                {
-                    "role": "system",
-                    "content": (
-                        "你是 Yx AI，一个可靠、友好、清晰的 AI 助手。"
-                        + mode_instructions.get(
-                            st.session_state.selected_mode,
-                            ""
-                        )
-                        + "请使用用户当前使用的语言回答。"
-                    )
-                }
-            ]
-
-            for msg in messages[-12:]:
-
-                api_messages.append({
-                    "role": msg["role"],
-                    "content": msg["content"][:15000]
-                })
-
-            try:
-
-                client_stream = client.chat.completions.create(
-                    model=MODEL,
-                    messages=api_messages,
-                    stream=True
-                )
-
-                result = []
-
-                def generate():
-
-                    for chunk in client_stream:
-
-                        if not chunk.choices:
-                            continue
-
-                        delta = chunk.choices[0].delta.content
-
-                        if delta:
-                            result.append(delta)
-                            yield delta
-
-                st.write_stream(generate())
-
-                answer = "".join(result)
-
-                if not answer:
-                    answer = "暂时没有收到有效回复，请再试一次。"
-
-            except Exception as e:
-
-                answer = (
-                    "抱歉，AI 服务暂时无法连接。\n\n"
-                    "请检查 API Key、模型名称和 API 账户状态。\n\n"
-                    f"错误信息：{str(e)[:500]}"
-                )
-
-                st.error(answer)
-
-        messages.append({
-            "role": "assistant",
-            "content": answer,
-            "display": answer
-        })
-
-    st.rerun()
-
-# ==========================================
-# 页脚
-# ==========================================
-
-st.html("""
-<div class="yx-footer">
-
-    ✦ Yx AI · Version 8.0
-
-    <br><br>
-
-    A Simple and Elegant AI Experience
-
-</div>
-""")
+```toml
+OPENAI_API_KEY = "你的 API Key"
+OPENAI_MODEL = "gpt-4o-mini"
